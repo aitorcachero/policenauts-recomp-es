@@ -1,0 +1,91 @@
+[game]
+name = "Policenauts (Castellano)"
+id = "SLPS-00215"
+players = 1
+exe = "disc/SLPS_002.15"
+disc = "disc/Policenauts (Spain) (Disc 1) [SLPS-00215].cue"
+discs = [
+    "disc/Policenauts (Spain) (Disc 1) [SLPS-00215].cue",
+    "disc/Policenauts (Spain) (Disc 2) [SLPS-00216].cue",
+]
+load_address = "0x80010000"
+entry_pc = "0x800127B4"
+text_size = "0x00023800"
+stack_base = "0x801FFFF0"
+
+[prepare_disc]
+out_dir = "disc"
+bin_name = "Policenauts (Spain) (Disc 1) [SLPS-00215].bin"
+cue_name = "Policenauts (Spain) (Disc 1) [SLPS-00215].cue"
+boot_exe = "SLPS_002.15"
+known_sizes = [759103296]
+known_md5 = [
+  "e469500fb70de336767c72b48e95b2e4",
+]
+known_sha1 = [
+  "1d74891c670a2abfa8fa6f63579dbfc795f2a6c3",
+]
+known_crc32 = [
+  "d1c2d5ff",
+]
+
+[recompiler]
+seeds = "seeds/functions.txt"
+out_dir = "generated"
+strict = false
+
+[runtime]
+window_title = "Policenauts Recompiled — Edición Castellano"
+memcard_dir = "saves"
+overlay_cache = true
+idle_skip = false
+overlay_region_floor = "0x34000"
+hle_scheduler = true
+
+[video]
+fullscreen = 1
+renderer = "opengl"
+internal_resolution = "native"
+supersample = 1.0
+resolution_reference_lines = 240
+match_display_max_lines = 2160
+antialiasing_mode = "off"
+texture_filtering = "nearest"
+texture_lod = "off"
+anisotropic_filtering = 1
+bloom = 0.0
+post_shader = "shaders/hd_smooth_sharp.pfx"
+geometry_correction = false
+perspective_texturing = false
+pgxp_cpu_mode = false
+pgxp_preserve_projection = false
+pgxp_depth_buffer = false
+dithering = "fine"
+accurate_blending = true
+fmv_chroma_smoothing = true
+fmv_filter = "bicubic"
+render_thread = false
+present_thread = false
+vsync = "on"
+frame_interpolation = false
+frame_interpolation_fps = 0
+offer_frame_interpolation = false
+frame_generation = false
+frame_generation_method = "redraw"
+aspect_ratio = "4:3"
+
+[widescreen]
+offer = true
+offer_ultrawide = true
+gte_game_mode = true
+native_wide = false
+
+[audio]
+buffer_ms = 220
+spu_hq = true
+
+[controller]
+default_mode = "digital"
+device = "gamepad"
+p1_device = "gamepad"
+multitap_analog = false

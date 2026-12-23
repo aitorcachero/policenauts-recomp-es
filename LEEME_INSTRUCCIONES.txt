@@ -1,0 +1,38 @@
+================================================================================
+  POLICENAUTS RECOMPILED — EDICIÓN CASTELLANO NATIVA PARA PC (v1.0)
+================================================================================
+
+1. VERIFICACIÓN DE ISOs Y PARCHES AL CASTELLANO (XDELTA3 INCLUIDO)
+------------------------------------------------------------------
+Este paquete incluye los 3 parches oficiales al castellano v1.0 junto con
+xdelta3.exe, unecm.exe y chdman.exe en tools\ y patches\.
+
+Checksums MD5 de las ISOs japonesas ORIGINALES requeridas para parchear:
+  - Disco 1 (SLPS-00215): fea7dc633f420a1f5fea8e3e632d6a92
+  - Disco 2 (SLPS-00216): 387c3719260194e4e6c975c0614b0dec
+  - Private Collection (SLPS-00228): e231ba723a8738ac473827e9789ba76a
+
+Checksums MD5 de las ISOs YA TRADUCIDAS al castellano:
+  - Disco 1 (SLPS-00215): e469500fb70de336767c72b48e95b2e4
+  - Disco 2 (SLPS-00216): 1a0bb9e89ec7a19bd892baad5e7f7282
+  - Private Collection (SLPS-00228): e0f8de0d9d725053be53027c6319b347
+
+2. INSTALACIÓN EN 3 PASOS
+-------------------------
+  1) Descomprime este ZIP en una carpeta de tu PC.
+  2) Copia tus ISOs japonesas originales (.bin, .bin.ecm o .chd) en disc\
+     y haz doble clic en APLICAR_PARCHES_CASTELLANO.bat (o pulsa el botón
+     "Aplicar Parches Castellano" dentro del Launcher).
+     ¡El script descomprime ECM/CHD y aplica los 3 parches automáticamente!
+  3) Ejecuta JUGAR_POLICENAUTS.bat o Policenauts_Launcher.exe, elige Disco 1,
+     Disco 2 o Private Collection y pulsa INICIAR.
+
+3. CONTROLES
+------------
+  - Cursor / Menús: Flechas / W A S D  |  Cruceta / Stick Izquierdo
+  - Confirmar / Examinar / Disparar: Z / Espacio  |  A (Xbox) / Cruz (PS)
+  - Cancelar / Menú: X / C  |  B (Xbox) / Círculo (PS)
+  - Pausa / Start: Enter
+  - Cambio de Disco / Menú del Emulador: F1
+  - Pantalla Completa: F11 / Alt+Enter  |  Salir: Esc
+================================================================================
