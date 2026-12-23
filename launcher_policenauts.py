@@ -4,7 +4,7 @@ import subprocess
 import tkinter as tk
 from tkinter import messagebox, filedialog
 from pathlib import Path
-from PIL import Image, ImageEnhance, ImageDraw
+from PIL import Image, ImageEnhance, ImageDraw, ImageTk
 import customtkinter as ctk
 
 # --- Rutas de trabajo ---
@@ -147,8 +147,9 @@ class PolicenautsModernLauncher(ctk.CTk):
         super().__init__()
         self.title("Policenauts Recompiled — Edición Castellano")
         self.configure(fg_color=C_BG_NAVY)
-        self.geometry("1040x680")
-        self.minsize(940, 620)
+        self.geometry("1160x720")
+        self.minsize(960, 620)
+        self.after(10, lambda: self.state("zoomed"))
 
         for ic in (BASE_DIR / "assets" / "img" / "icon.ico", GAME_WORK_DIR / "assets" / "img" / "icon.ico"):
             if ic.exists():
@@ -224,17 +225,17 @@ class PolicenautsModernLauncher(ctk.CTk):
 
     def build_ui(self):
         self.grid_rowconfigure(0, weight=1)
-        self.grid_columnconfigure(0, weight=0, minsize=310)
+        self.grid_columnconfigure(0, weight=0, minsize=380)
         self.grid_columnconfigure(1, weight=1)
 
         # --- PANEL IZQUIERDO: Póster vertical con degradado inferior ---
-        left = ctk.CTkFrame(self, fg_color="#070B14", corner_radius=0, width=310)
+        left = ctk.CTkFrame(self, fg_color="#070B14", corner_radius=0, width=380)
         left.grid(row=0, column=0, sticky="nsew")
         left.grid_propagate(False)
 
-        self.poster_label = tk.Label(left, bg="#070B14", bd=0)
+        self.poster_label = ctk.CTkLabel(left, text="", fg_color="#070B14")
         self.poster_label.place(x=0, y=0, relwidth=1.0, relheight=1.0)
-        self._load_poster_image(310, 680)
+        self._load_poster_image(380, 760)
         left.bind("<Configure>", lambda e: self._load_poster_image(e.width, e.height))
 
         # Pie del póster sobre degradado
@@ -337,11 +338,15 @@ class PolicenautsModernLauncher(ctk.CTk):
     def _load_poster_image(self, w, h):
         if w < 50 or h < 50:
             return
-        for cand in (BASE_DIR / "assets" / "img" / "poster.png", GAME_WORK_DIR / "assets" / "img" / "poster.png"):
+        if getattr(self, "_last_poster_size", None) == (w, h):
+            return
+        cands = [BASE_DIR / "assets" / "img" / "poster.png", GAME_WORK_DIR / "assets" / "img" / "poster.png"]
+        if hasattr(sys, "_MEIPASS"):
+            cands.append(Path(sys._MEIPASS) / "assets" / "img" / "poster.png")
+        for cand in cands:
             if cand.exists():
                 try:
                     img = Image.open(cand).convert("RGB")
-                    # Recorte vertical centrado para llenar el panel izquierdo sin estirar
                     iw, ih = img.size
                     target_ratio = w / float(h)
                     src_ratio = iw / float(ih)
@@ -354,19 +359,19 @@ class PolicenautsModernLauncher(ctk.CTk):
                         top = (ih - new_h) // 2
                         img = img.crop((0, top, iw, top + new_h))
                     img = img.resize((w, h), Image.Resampling.LANCZOS)
-                    img = ImageEnhance.Brightness(img).enhance(0.88)
-                    # Degradado oscuro suave hacia la derecha e inferior
+                    img = ImageEnhance.Brightness(img).enhance(0.92)
                     overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
                     draw = ImageDraw.Draw(overlay)
-                    for y in range(int(h * 0.55), h):
-                        alpha = int(235 * ((y - h * 0.55) / (h * 0.45)))
+                    for y in range(int(h * 0.58), h):
+                        alpha = int(235 * ((y - h * 0.58) / (h * 0.42)))
                         draw.line([(0, y), (w, y)], fill=(9, 15, 28, min(245, alpha)))
-                    for x in range(int(w * 0.78), w):
-                        alpha = int(170 * ((x - w * 0.78) / (w * 0.22)))
+                    for x in range(int(w * 0.80), w):
+                        alpha = int(170 * ((x - w * 0.80) / (w * 0.20)))
                         draw.line([(x, 0), (x, h)], fill=(12, 20, 36, min(180, alpha)))
                     comp = Image.alpha_composite(img.convert("RGBA"), overlay)
                     self._poster_tk = ctk.CTkImage(light_image=comp, dark_image=comp, size=(w, h))
                     self.poster_label.configure(image=self._poster_tk)
+                    self._last_poster_size = (w, h)
                 except Exception:
                     pass
                 break
