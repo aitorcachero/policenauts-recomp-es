@@ -72,6 +72,12 @@ cmake --build build-release --target psx-runtime -j 8
 
 ---
 
+## Créditos y Reconocimientos
+
+- **Traducción al castellano (`v1.0`):** Agradecimiento especial a **[johanderohan](https://github.com/johanderohan/policenauts-traduccion-es/releases/tag/v1.0)** por el enorme trabajo de traducción al español de *Policenauts* (parches `.xdelta` v1.0 utilizados por el parcheador integrado).
+
+---
+
 ## Aviso Legal
 
 Este repositorio **no incluye** ROMs comerciales, ISOs ni BIOS propietarias de Sony. Se distribuye únicamente el código generado/adaptado, los scripts del launcher, shaders, utilidades de parcheo (`xdelta3` / `unecm`), OpenBIOS libre y los parches de traducción `.xdelta`. Necesitas tus copias originales japonesas de *Policenauts* para generar los discos parcheados.
