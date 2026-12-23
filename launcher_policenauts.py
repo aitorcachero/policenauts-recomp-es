@@ -1,122 +1,87 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Policenauts Recompiled — Master Launcher (Edición Castellano)
-Soporta Disco 1 (SLPS-00215), Disco 2 (SLPS-00216) y Private Collection (SLPS-00228),
-con parcheador automático xdelta3 integrado y todas las mejoras gráficas/audio.
-"""
-
 import os
 import sys
 import subprocess
-from pathlib import Path
-import customtkinter as ctk
 import tkinter as tk
-from tkinter import messagebox
-from PIL import Image
+from tkinter import messagebox, filedialog
+from pathlib import Path
+from PIL import Image, ImageEnhance, ImageDraw
+import customtkinter as ctk
 
-C_BG_DEEP       = "#0a0f1d"
-C_CARD_BG       = "#101828"
-C_CARD_HOVER    = "#16233b"
-C_BORDER        = "#1e293b"
-C_BORDER_ACTIVE = "#334155"
-C_ORANGE        = "#ff7600"
-C_ORANGE_HOVER  = "#ff8c26"
-C_TEXT_WHITE    = "#f8fafc"
-C_TEXT_MUTED    = "#94a3b8"
-C_CYAN          = "#38bdf8"
-C_GREEN         = "#22c55e"
-C_GOLD          = "#fbbf24"
-
+# --- Rutas de trabajo ---
 if getattr(sys, "frozen", False):
     BASE_DIR = Path(sys.executable).resolve().parent
 else:
     BASE_DIR = Path(__file__).resolve().parent
 
-def find_game_environment():
-    candidates = [
-        (BASE_DIR / "policenauts-recomp" / "build-release" / "Policenauts_Recompiled__Castellano_.exe", BASE_DIR / "policenauts-recomp" / "build-release"),
-        (BASE_DIR / "build-release" / "Policenauts_Recompiled__Castellano_.exe", BASE_DIR / "build-release"),
-        (BASE_DIR / "Policenauts_Recompiled.exe", BASE_DIR),
-        (BASE_DIR / "Policenauts.exe", BASE_DIR),
-    ]
-    for exe, work_dir in candidates:
-        if exe.exists() and (work_dir / "disc").exists():
-            return exe.resolve(), work_dir.resolve()
-    for exe, work_dir in candidates:
-        if exe.exists():
-            return exe.resolve(), work_dir.resolve()
-    return (BASE_DIR / "Policenauts_Recompiled.exe").resolve(), BASE_DIR.resolve()
+GAME_WORK_DIR = BASE_DIR
+if not (GAME_WORK_DIR / "game.toml").exists() and (BASE_DIR / "build-release" / "game.toml").exists():
+    GAME_WORK_DIR = BASE_DIR / "build-release"
 
-GAME_EXE, GAME_WORK_DIR = find_game_environment()
+GAME_EXE = GAME_WORK_DIR / "Policenauts_Recompiled.exe"
+if not GAME_EXE.exists():
+    alt = GAME_WORK_DIR / "Policenauts_Recompiled__Castellano_.exe"
+    if alt.exists():
+        GAME_EXE = alt
+if not GAME_EXE.exists():
+    alt2 = GAME_WORK_DIR / "Policenauts.exe"
+    if alt2.exists():
+        GAME_EXE = alt2
 
-def find_private_collection_exe():
-    candidates = [
-        GAME_WORK_DIR / "Policenauts_Private_Collection.exe",
-        BASE_DIR / "Policenauts_Private_Collection.exe",
-        BASE_DIR / "policenauts-recomp" / "private_collection" / "build-release" / "psx-runtime.exe",
-        BASE_DIR / "private_collection" / "build-release" / "psx-runtime.exe",
-    ]
-    for p in candidates:
-        if p.exists():
-            return p.resolve()
-    return GAME_WORK_DIR / "Policenauts_Private_Collection.exe"
+PC_EXE = GAME_WORK_DIR / "Policenauts_Private_Collection.exe"
+if not PC_EXE.exists():
+    alt_pc = BASE_DIR / "private_collection" / "build-release" / "Policenauts_Private_Collection.exe"
+    if alt_pc.exists():
+        PC_EXE = alt_pc
 
-PC_EXE = find_private_collection_exe()
+DISC_DIR = GAME_WORK_DIR / "disc"
+SAVES_DIR = GAME_WORK_DIR / "saves"
+PATCH_SCRIPT = BASE_DIR / "tools" / "patcher_policenauts.py"
+PATCH_BAT = BASE_DIR / "APLICAR_PARCHES_CASTELLANO.bat"
+TEX_INSTALL_SCRIPT = BASE_DIR / "tools" / "installer_texture_pack.py"
 
-DISCS_INFO = [
-    {
-        "id": 1,
-        "title": "DISCO 1: Beyond Coast — Acto 1 (SLPS-00215)",
-        "cue": "disc/Policenauts (Spain) (Disc 1) [SLPS-00215].cue",
-        "tokens": ("disc 1", "disc1", "disco 1", "00215"),
-        "desc": "Investigación inicial en Old L.A. y llegada a la colonia espacial Beyond Coast."
-    },
-    {
-        "id": 2,
-        "title": "DISCO 2: Beyond Coast — Acto 2 (SLPS-00216)",
-        "cue": "disc/Policenauts (Spain) (Disc 2) [SLPS-00216].cue",
-        "tokens": ("disc 2", "disc2", "disco 2", "00216"),
-        "desc": "Segunda mitad de la aventura y desenlace en la colonia orbital."
-    },
-    {
-        "id": 3,
-        "title": "PRIVATE COLLECTION: Disco Extra / Galería (SLPS-00228)",
-        "cue": "disc/Policenauts - Private Collection (Spain) [SLPS-00228].cue",
-        "tokens": ("private", "00228"),
-        "desc": "Material exclusivo de desarrollo, diseños, voces, demos y extras traducidos."
-    },
-]
+# --- Paleta Estilo Screamer (Navy Profundo + Amarillo Dorado) ---
+C_BG_NAVY      = "#0C1424"
+C_BG_CARD      = "#101B30"
+C_BG_INPUT     = "#0A1120"
+C_CARD_HOVER   = "#162440"
+C_BORDER       = "#223454"
+C_GOLD         = "#F5B800"
+C_GOLD_HOVER   = "#FFCA28"
+C_GOLD_DIM     = "#6E5410"
+C_TEXT_WHITE   = "#F4F7FC"
+C_TEXT_MUTED   = "#8A9BB8"
+C_GREEN        = "#3CE37D"
+C_RED          = "#FF5C5C"
 
 def parse_toml(path: Path) -> dict:
     data = {}
     if not path.exists():
         return data
     section = ""
-    try:
-        text = path.read_text(encoding="utf-8-sig", errors="ignore")
-    except Exception:
-        return data
-    for raw in text.splitlines():
-        line = raw.strip()
+    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = line.strip()
         if not line or line.startswith("#"):
             continue
         if line.startswith("[") and line.endswith("]"):
             section = line[1:-1].strip()
-            data.setdefault(section, {})
-        elif "=" in line:
+            if section not in data:
+                data[section] = {}
+            continue
+        if "=" in line:
             k, v = line.split("=", 1)
             k = k.strip()
-            v = v.split("#", 1)[0].strip()
-            if v.startswith('"') and v.endswith('"') and len(v) >= 2:
+            v = v.strip()
+            if v.startswith('"') and v.endswith('"'):
+                v = v[1:-1]
+            elif v.startswith("'") and v.endswith("'"):
                 v = v[1:-1]
             if section:
-                data.setdefault(section, {})[k] = v
+                data[section][k] = v
             else:
                 data[k] = v
     return data
 
-def save_mod_state(work_dirs: list, hd_textures_enabled: bool, dump_enabled: bool, shader_val: str = "", tex_filt: str = "xbr", sharp_mode: str = "smooth"):
+def save_mod_state(work_dirs: list, hd_textures_enabled: bool, dump_enabled: bool, shader_val: str = "", tex_filt: str = "nearest", sharp_mode: str = "smooth"):
     for wdir in work_dirs:
         try:
             mods_dir = wdir / "mods"
@@ -137,6 +102,9 @@ def save_mod_state(work_dirs: list, hd_textures_enabled: bool, dump_enabled: boo
             if "crt" in str(shader_val).lower():
                 sharp_mode = "smooth"
                 tex_filt = "bilinear"
+            elif "xbrz" in str(shader_val).lower():
+                sharp_mode = "sharp"
+                tex_filt = "nearest"
             state_path = mods_dir / "state.toml"
             toml_text = f"""format_version = 2
 
@@ -177,8 +145,10 @@ ctk.set_default_color_theme("blue")
 class PolicenautsModernLauncher(ctk.CTk):
     def __init__(self):
         super().__init__()
-        self.title("Policenauts Recompiled — Master Launcher (Edición Castellano)")
-        self.configure(fg_color=C_BG_DEEP)
+        self.title("Policenauts Recompiled — Edición Castellano")
+        self.configure(fg_color=C_BG_NAVY)
+        self.geometry("1040x680")
+        self.minsize(940, 620)
 
         for ic in (BASE_DIR / "assets" / "img" / "icon.ico", GAME_WORK_DIR / "assets" / "img" / "icon.ico"):
             if ic.exists():
@@ -188,10 +158,7 @@ class PolicenautsModernLauncher(ctk.CTk):
                 except Exception:
                     pass
 
-        self.is_fullscreen = True
-        self.geometry("1280x760")
-        self.minsize(1024, 680)
-        self.after(50, lambda: self.attributes("-fullscreen", True))
+        self.is_fullscreen = False
         self.bind("<F11>", self.toggle_fullscreen)
         self.bind("<Alt-Return>", self.toggle_fullscreen)
         self.bind("<Return>", lambda e: self.launch_game())
@@ -213,7 +180,8 @@ class PolicenautsModernLauncher(ctk.CTk):
         self.analog_mode = tk.StringVar(value="digital")
         self.hd_textures_enabled = tk.BooleanVar(value=True)
         self.texture_dump_enabled = tk.BooleanVar(value=False)
-        self.active_preset_name = tk.StringVar(value="🌟 HD Suave + Nítido (4:3)")
+        self.active_look = tk.StringVar(value="enhanced")
+        self.current_tab = "play"
 
         self.load_existing_toml()
         self.build_ui()
@@ -221,9 +189,6 @@ class PolicenautsModernLauncher(ctk.CTk):
     def toggle_fullscreen(self, event=None):
         self.is_fullscreen = not self.is_fullscreen
         self.attributes("-fullscreen", self.is_fullscreen)
-        if hasattr(self, "btn_fs_toggle"):
-            txt = "🗖 Salir de Pantalla Completa (F11)" if self.is_fullscreen else "⛶ Pantalla Completa (F11)"
-            self.btn_fs_toggle.configure(text=txt)
 
     def load_existing_toml(self):
         for fname in ("game.toml", "settings.toml"):
@@ -259,306 +224,462 @@ class PolicenautsModernLauncher(ctk.CTk):
 
     def build_ui(self):
         self.grid_rowconfigure(0, weight=1)
-        self.grid_rowconfigure(1, weight=0)
-        self.grid_columnconfigure(0, weight=0, minsize=400)
+        self.grid_columnconfigure(0, weight=0, minsize=310)
         self.grid_columnconfigure(1, weight=1)
 
-        # Panel Izquierdo
-        left_panel = ctk.CTkFrame(self, fg_color=C_CARD_BG, corner_radius=12, border_width=1, border_color=C_BORDER)
-        left_panel.grid(row=0, column=0, sticky="nsew", padx=(16, 8), pady=(16, 8))
+        # --- PANEL IZQUIERDO: Póster vertical con degradado inferior ---
+        left = ctk.CTkFrame(self, fg_color="#070B14", corner_radius=0, width=310)
+        left.grid(row=0, column=0, sticky="nsew")
+        left.grid_propagate(False)
 
-        poster_path = next((p for p in (BASE_DIR / "assets" / "img" / "poster.png", GAME_WORK_DIR / "assets" / "img" / "poster.png") if p.exists()), None)
-        if poster_path:
-            try:
-                pil_img = Image.open(poster_path)
-                ratio = 370 / pil_img.width
-                ctk_img = ctk.CTkImage(light_image=pil_img, dark_image=pil_img, size=(370, min(int(pil_img.height * ratio), 220)))
-                ctk.CTkLabel(left_panel, image=ctk_img, text="").pack(padx=14, pady=(14, 8))
-            except Exception:
-                pass
+        self.poster_label = tk.Label(left, bg="#070B14", bd=0)
+        self.poster_label.place(x=0, y=0, relwidth=1.0, relheight=1.0)
+        self._load_poster_image(310, 680)
+        left.bind("<Configure>", lambda e: self._load_poster_image(e.width, e.height))
 
-        ctk.CTkLabel(left_panel, text="POLICENAUTS", font=ctk.CTkFont(size=22, weight="bold"),
-                     text_color=C_TEXT_WHITE).pack(padx=16, pady=(2, 0))
-        ctk.CTkLabel(left_panel, text="EDICIÓN CASTELLANO — RECOMPILED v1.0", font=ctk.CTkFont(size=12, weight="bold"),
-                     text_color=C_ORANGE).pack(padx=16, pady=(0, 6))
+        # Pie del póster sobre degradado
+        poster_info = ctk.CTkFrame(left, fg_color="#090F1C", corner_radius=0)
+        poster_info.pack(side="bottom", fill="x")
+        ctk.CTkLabel(poster_info, text="Policenauts (1996)", font=ctk.CTkFont(family="Segoe UI", size=17, weight="bold"),
+                     text_color=C_TEXT_WHITE, anchor="w").pack(fill="x", padx=18, pady=(10, 0))
+        ctk.CTkLabel(poster_info, text="1996 · Konami · Edición Castellano\nTraducción: johanderohan (v1.0)",
+                     font=ctk.CTkFont(family="Segoe UI", size=11), text_color=C_TEXT_MUTED, justify="left", anchor="w"
+                     ).pack(fill="x", padx=18, pady=(2, 14))
 
-        tags_box = ctk.CTkFrame(left_panel, fg_color=C_BG_DEEP, corner_radius=8, border_width=1, border_color=C_BORDER)
-        tags_box.pack(fill="x", padx=14, pady=4)
-        for t in [
-            "✔ Traducción al Castellano (Parches xdelta3 v1.0)",
-            "✔ Discos: D1 (SLPS-00215) + D2 (SLPS-00216) + Private",
-            "✔ Gráficos: 4K UHD SSAA 2.0x + Filtro FMV Bicúbico",
-            "✔ Audio: SPU HQ 48 kHz + 60 FPS NTSC Nativos",
-            "✔ Parcheador Automático + Soporte Texturas HD",
-        ]:
-            ctk.CTkLabel(tags_box, text=t, font=ctk.CTkFont(size=11), text_color=C_CYAN, anchor="w").pack(fill="x", padx=10, pady=2)
+        # --- PANEL DERECHO ---
+        right = ctk.CTkFrame(self, fg_color=C_BG_NAVY, corner_radius=0)
+        right.grid(row=0, column=1, sticky="nsew")
+        right.grid_rowconfigure(2, weight=1)
+        right.grid_columnconfigure(0, weight=1)
 
-        chk_box = ctk.CTkFrame(left_panel, fg_color=C_BG_DEEP, corner_radius=8, border_width=1, border_color=C_BORDER)
-        chk_box.pack(fill="x", padx=14, pady=(6, 4))
-        ctk.CTkLabel(chk_box, text="MD5 ISOs JAPONESAS ORIGINALES:", font=ctk.CTkFont(size=10, weight="bold"),
-                     text_color=C_GOLD, anchor="w").pack(fill="x", padx=10, pady=(5, 1))
-        for line in [
-            "D1 (SLPS-00215): fea7dc633f420a1f5fea8e3e632d6a92",
-            "D2 (SLPS-00216): 387c3719260194e4e6c975c0614b0dec",
-            "PC (SLPS-00228): e231ba723a8738ac473827e9789ba76a",
-        ]:
-            ctk.CTkLabel(chk_box, text=line, font=ctk.CTkFont(family="Consolas", size=9), text_color=C_TEXT_MUTED, anchor="w").pack(fill="x", padx=10, pady=1)
+        # Cabecera con título + rayas diagonales doradas estilo Screamer
+        header = ctk.CTkFrame(right, fg_color="transparent", height=96)
+        header.grid(row=0, column=0, sticky="ew", padx=28, pady=(18, 0))
+        header.grid_columnconfigure(0, weight=1)
 
-        self.btn_fs_toggle = ctk.CTkButton(
-            left_panel, text="🗖 Salir de Pantalla Completa (F11)",
-            font=ctk.CTkFont(size=11, weight="bold"), fg_color=C_CARD_HOVER, hover_color=C_BORDER_ACTIVE,
-            border_width=1, border_color=C_BORDER, command=self.toggle_fullscreen
-        )
-        self.btn_fs_toggle.pack(side="bottom", fill="x", padx=14, pady=12)
+        title_col = ctk.CTkFrame(header, fg_color="transparent")
+        title_col.grid(row=0, column=0, sticky="w")
+        ctk.CTkLabel(title_col, text="Policenauts",
+                     font=ctk.CTkFont(family="Segoe UI", size=34, weight="bold", slant="italic"),
+                     text_color=C_TEXT_WHITE).pack(anchor="w")
+        self.subtitle_lbl = ctk.CTkLabel(title_col,
+                                         text="Listo · SLPS-00215 (Castellano) · Pulsa Jugar o Enter",
+                                         font=ctk.CTkFont(family="Segoe UI", size=12), text_color=C_TEXT_MUTED)
+        self.subtitle_lbl.pack(anchor="w", pady=(2, 0))
 
-        # Panel Derecho
-        right_panel = ctk.CTkFrame(self, fg_color=C_CARD_BG, corner_radius=12, border_width=1, border_color=C_BORDER)
-        right_panel.grid(row=0, column=1, sticky="nsew", padx=(8, 16), pady=(16, 8))
+        # Rayas diagonales doradas esquina superior derecha
+        stripes = tk.Canvas(header, width=150, height=85, bg=C_BG_NAVY, highlightthickness=0, bd=0)
+        stripes.grid(row=0, column=1, sticky="ne")
+        stripes.create_polygon(42, 85, 86, 0, 114, 0, 70, 85, fill=C_GOLD, outline="")
+        stripes.create_polygon(80, 85, 124, 0, 138, 0, 94, 85, fill=C_GOLD_DIM, outline="")
 
-        self.tabview = ctk.CTkTabview(right_panel, fg_color=C_CARD_BG, segmented_button_fg_color=C_BG_DEEP,
-                                      segmented_button_selected_color=C_ORANGE,
-                                      segmented_button_selected_hover_color=C_ORANGE_HOVER,
-                                      segmented_button_unselected_color=C_BG_DEEP, text_color=C_TEXT_WHITE)
-        self.tabview.pack(fill="both", expand=True, padx=14, pady=10)
+        # Barra de pestañas minimalista con subrayado dorado
+        tab_bar = ctk.CTkFrame(right, fg_color="transparent")
+        tab_bar.grid(row=1, column=0, sticky="ew", padx=28, pady=(12, 6))
+        self.tab_buttons = {}
+        self.tab_lines = {}
+        tabs_def = [
+            ("play", "Jugar"),
+            ("picture", "Imagen"),
+            ("shaders", "Shaders y Texturas"),
+            ("controls", "Controles"),
+        ]
+        for tid, tlabel in tabs_def:
+            wrap = ctk.CTkFrame(tab_bar, fg_color="transparent")
+            wrap.pack(side="left", padx=(0, 24))
+            btn = ctk.CTkButton(wrap, text=tlabel, font=ctk.CTkFont(family="Segoe UI", size=14, weight="bold"),
+                                fg_color="transparent", hover_color=C_BG_CARD,
+                                text_color=C_TEXT_WHITE if tid == "play" else C_TEXT_MUTED,
+                                width=10, height=28, corner_radius=4,
+                                command=lambda t=tid: self.switch_tab(t))
+            btn.pack()
+            line = ctk.CTkFrame(wrap, height=3, fg_color=C_GOLD if tid == "play" else "transparent", corner_radius=2)
+            line.pack(fill="x", pady=(2, 0))
+            self.tab_buttons[tid] = btn
+            self.tab_lines[tid] = line
 
-        self.build_play_tab(self.tabview.add("🎮 DISCOS Y PRESETS"))
-        self.build_video_tab(self.tabview.add("🖥️ VÍDEO Y PGXP"))
-        self.build_textures_tab(self.tabview.add("🖼️ TEXTURAS HD & PARCHES"))
-        self.build_controls_tab(self.tabview.add("🕹️ CONTROLES Y AUDIO"))
+        # Contenedor de páginas
+        self.pages_container = ctk.CTkFrame(right, fg_color="transparent")
+        self.pages_container.grid(row=2, column=0, sticky="nsew", padx=28, pady=(4, 8))
+        self.pages_container.grid_rowconfigure(0, weight=1)
+        self.pages_container.grid_columnconfigure(0, weight=1)
 
-        # Footer
-        footer = ctk.CTkFrame(self, fg_color=C_CARD_BG, corner_radius=12, border_width=1, border_color=C_BORDER, height=76)
-        footer.grid(row=1, column=0, columnspan=2, sticky="ew", padx=16, pady=(4, 16))
+        self.pages = {}
+        for tid, _ in tabs_def:
+            f = ctk.CTkFrame(self.pages_container, fg_color="transparent")
+            f.grid(row=0, column=0, sticky="nsew")
+            self.pages[tid] = f
+
+        self.build_play_page(self.pages["play"])
+        self.build_picture_page(self.pages["picture"])
+        self.build_shaders_page(self.pages["shaders"])
+        self.build_controls_page(self.pages["controls"])
+        self.switch_tab("play")
+
+        # Footer inferior: estado + botón dorado inclinado JUGAR
+        footer = ctk.CTkFrame(right, fg_color="transparent", height=64)
+        footer.grid(row=3, column=0, sticky="ew", padx=28, pady=(4, 20))
         footer.grid_columnconfigure(0, weight=1)
 
-        self.disc_status_lbl = ctk.CTkLabel(footer, text="", font=ctk.CTkFont(size=12, weight="bold"), anchor="w")
-        self.disc_status_lbl.grid(row=0, column=0, padx=20, pady=16, sticky="w")
-        self.refresh_disc_status()
+        self.footer_lbl = ctk.CTkLabel(footer, text="La configuración se guarda al pulsar Jugar (Disco 1).",
+                                       font=ctk.CTkFont(family="Segoe UI", size=12), text_color=C_TEXT_MUTED)
+        self.footer_lbl.grid(row=0, column=0, sticky="w")
 
-        ctk.CTkButton(footer, text="✕ Salir (Esc)", font=ctk.CTkFont(size=13, weight="bold"),
-                      fg_color=C_BG_DEEP, hover_color="#3f1d1d", border_width=1, border_color=C_BORDER,
-                      width=130, height=44, command=self.destroy).grid(row=0, column=1, padx=(0, 10), pady=14)
+        play_canvas = tk.Canvas(footer, width=180, height=48, bg=C_BG_NAVY, highlightthickness=0, bd=0, cursor="hand2")
+        play_canvas.grid(row=0, column=1, sticky="e")
+        poly_id = play_canvas.create_polygon(14, 0, 180, 0, 166, 48, 0, 48, fill=C_GOLD, outline="")
+        txt_id = play_canvas.create_text(90, 24, text="JUGAR", font=("Segoe UI", 16, "bold italic"), fill="#0C1424")
+        play_canvas.bind("<Enter>", lambda e: play_canvas.itemconfig(poly_id, fill=C_GOLD_HOVER))
+        play_canvas.bind("<Leave>", lambda e: play_canvas.itemconfig(poly_id, fill=C_GOLD))
+        play_canvas.bind("<Button-1>", lambda e: self.launch_game())
+        self.update_disc_status()
 
-        self.btn_launch = ctk.CTkButton(footer, text="▶ INICIAR POLICENAUTS (ENTER)",
-                                        font=ctk.CTkFont(size=15, weight="bold"),
-                                        fg_color=C_ORANGE, hover_color=C_ORANGE_HOVER, text_color="#000000",
-                                        width=320, height=46, command=self.launch_game)
-        self.btn_launch.grid(row=0, column=2, padx=(0, 16), pady=14)
+    def _load_poster_image(self, w, h):
+        if w < 50 or h < 50:
+            return
+        for cand in (BASE_DIR / "assets" / "img" / "poster.png", GAME_WORK_DIR / "assets" / "img" / "poster.png"):
+            if cand.exists():
+                try:
+                    img = Image.open(cand).convert("RGB")
+                    # Recorte vertical centrado para llenar el panel izquierdo sin estirar
+                    iw, ih = img.size
+                    target_ratio = w / float(h)
+                    src_ratio = iw / float(ih)
+                    if src_ratio > target_ratio:
+                        new_w = int(ih * target_ratio)
+                        left = (iw - new_w) // 2
+                        img = img.crop((left, 0, left + new_w, ih))
+                    else:
+                        new_h = int(iw / target_ratio)
+                        top = (ih - new_h) // 2
+                        img = img.crop((0, top, iw, top + new_h))
+                    img = img.resize((w, h), Image.Resampling.LANCZOS)
+                    img = ImageEnhance.Brightness(img).enhance(0.88)
+                    # Degradado oscuro suave hacia la derecha e inferior
+                    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+                    draw = ImageDraw.Draw(overlay)
+                    for y in range(int(h * 0.55), h):
+                        alpha = int(235 * ((y - h * 0.55) / (h * 0.45)))
+                        draw.line([(0, y), (w, y)], fill=(9, 15, 28, min(245, alpha)))
+                    for x in range(int(w * 0.78), w):
+                        alpha = int(170 * ((x - w * 0.78) / (w * 0.22)))
+                        draw.line([(x, 0), (x, h)], fill=(12, 20, 36, min(180, alpha)))
+                    comp = Image.alpha_composite(img.convert("RGBA"), overlay)
+                    self._poster_tk = ctk.CTkImage(light_image=comp, dark_image=comp, size=(w, h))
+                    self.poster_label.configure(image=self._poster_tk)
+                except Exception:
+                    pass
+                break
 
-    def resolve_disc_cue(self, disc_id: int) -> str:
-        info = next((d for d in DISCS_INFO if d["id"] == disc_id), DISCS_INFO[0])
-        default_cue = info["cue"]
-        if (GAME_WORK_DIR / default_cue).exists():
-            return default_cue
-        disc_dir = GAME_WORK_DIR / "disc"
-        if disc_dir.exists():
-            for c in sorted(disc_dir.glob("*.cue")):
-                low = c.name.lower()
-                if any(t in low for t in info["tokens"]):
-                    return f"disc/{c.name}"
-        return default_cue
+    def switch_tab(self, tid):
+        self.current_tab = tid
+        for k, f in self.pages.items():
+            if k == tid:
+                f.tkraise()
+                self.tab_buttons[k].configure(text_color=C_TEXT_WHITE)
+                self.tab_lines[k].configure(fg_color=C_GOLD)
+            else:
+                self.tab_buttons[k].configure(text_color=C_TEXT_MUTED)
+                self.tab_lines[k].configure(fg_color="transparent")
 
-    def refresh_disc_status(self):
-        cue = self.resolve_disc_cue(self.selected_disc.get())
-        if (GAME_WORK_DIR / cue).exists():
-            self.disc_status_lbl.configure(text=f"✔ Disco listo: {cue}", text_color=C_GREEN)
-        else:
-            self.disc_status_lbl.configure(text="⚠ Falta disco traducido en disc\\ (usa 'Aplicar Parches Castellano')", text_color=C_GOLD)
+    def build_play_page(self, page):
+        # 1. Selector de Disco (3 tarjetas con punto dorado)
+        ctk.CTkLabel(page, text="Disco / Edición", font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                     text_color=C_TEXT_MUTED).pack(anchor="w", pady=(2, 6))
 
-    def build_play_tab(self, tab):
-        disc_frame = ctk.CTkFrame(tab, fg_color=C_BG_DEEP, corner_radius=8, border_width=1, border_color=C_BORDER)
-        disc_frame.pack(fill="x", padx=16, pady=(6, 6))
-        ctk.CTkLabel(disc_frame, text="SELECCIONAR DISCO A INICIAR:", font=ctk.CTkFont(size=13, weight="bold"),
-                     text_color=C_CYAN).pack(anchor="w", padx=14, pady=(8, 4))
+        disc_row = ctk.CTkFrame(page, fg_color="transparent")
+        disc_row.pack(fill="x")
+        disc_row.grid_columnconfigure((0, 1, 2), weight=1)
 
-        for d in DISCS_INFO:
-            rb = ctk.CTkRadioButton(disc_frame, text=f"{d['title']}  —  {d['desc']}",
-                                    variable=self.selected_disc, value=d["id"],
-                                    font=ctk.CTkFont(size=11, weight="bold"),
-                                    fg_color=C_ORANGE, hover_color=C_ORANGE_HOVER, text_color=C_TEXT_WHITE,
-                                    command=self.refresh_disc_status)
-            rb.pack(anchor="w", padx=16, pady=3)
-
-        fs_frame = ctk.CTkFrame(tab, fg_color=C_BG_DEEP, corner_radius=8, border_width=1, border_color=C_BORDER)
-        fs_frame.pack(fill="x", padx=16, pady=6)
-        ctk.CTkLabel(fs_frame, text="MODO DE PANTALLA:", font=ctk.CTkFont(size=12, weight="bold"),
-                     text_color=C_CYAN).pack(side="left", padx=14, pady=8)
-        for val, lbl in ((1, "⛶ Sin Bordes"), (2, "🖥️ Exclusiva"), (0, "🪟 Ventana")):
-            ctk.CTkRadioButton(fs_frame, text=lbl, variable=self.game_fullscreen, value=val,
-                               font=ctk.CTkFont(size=11, weight="bold"), fg_color=C_ORANGE,
-                               hover_color=C_ORANGE_HOVER, text_color=C_TEXT_WHITE).pack(side="left", padx=10, pady=8)
-
-        preset_frame = ctk.CTkFrame(tab, fg_color="transparent")
-        preset_frame.pack(fill="x", padx=16, pady=6)
-        ctk.CTkLabel(preset_frame, text="PRESETS EN UN CLIC:", font=ctk.CTkFont(size=13, weight="bold"),
-                     text_color=C_ORANGE).pack(anchor="w", pady=(0, 4))
-
-        presets_box = ctk.CTkFrame(preset_frame, fg_color="transparent")
-        presets_box.pack(fill="x")
-        presets_box.grid_columnconfigure((0, 1, 2, 3, 4), weight=1)
-
-        presets = [
-            ("🌟 HD Suave + Nítido", "De-Blur + AMD CAS (1 Pasada)\n4:3 Proporción Original\nSuave sin Perder Definición\nIdeal 1080p y 4K",
-             lambda: self.apply_preset("4:3", "native", "1.0", False, False, False, "shaders/hd_smooth_sharp.pfx", "on", 1, "🌟 HD Suave + Nítido (4:3)", "nearest", "smooth")),
-            ("📐 HD Suave 16:9", "De-Blur + AMD CAS (1 Pasada)\n16:9 Pantalla Completa\nTextos Limpios en 1080p/4K\nSin Franjas Laterales",
-             lambda: self.apply_preset("16:9", "native", "1.0", False, False, False, "shaders/hd_smooth_sharp.pfx", "on", 1, "📐 HD Suave + Nítido 16:9", "nearest", "smooth")),
-            ("📺 CRT Retro 1996", "1440x1080 (4:3)\nScanlines CRT Trinitron\nAudio SPU HQ 48 kHz\nExperiencia Original",
-             lambda: self.apply_preset("4:3", "1080p", "1.0", False, False, False, "shaders/crt_scanlines.pfx", "on", 1, "📺 CRT Retro 1996", "bilinear", "smooth")),
-            ("⚡ 4K + CAS Shader", "3840x2160 SSAA 2.0x\n4:3 Filtro xBR + CAS\nAlta Definición Clásica\nPara GPUs Potentes",
-             lambda: self.apply_preset("4:3", "4k", "2.0", False, False, False, "shaders/remaster_cinematic.pfx", "on", 1, "⚡ 4K + CAS Shader", "xbr", "smooth")),
-            ("🛡️ Modo Compatible", "1280x720 Ventana\nSin Shader / Sin Depth\nOpenGL Básico Ligero\nIdeal PCs Antiguos",
-             lambda: self.apply_preset("4:3", "720p", "1.0", False, False, False, "none", "on", 0, "🛡️ Modo Compatible (PC Antiguo)", "nearest", "smooth")),
+        self.disc_cards = {}
+        discs_info = [
+            (1, "Disco 1", "SLPS-00215 · Castellano"),
+            (2, "Disco 2", "SLPS-00216 · Castellano"),
+            (3, "Private Collection", "SLPS-00228 · Castellano"),
         ]
+        for idx, (did, title, sub) in enumerate(discs_info):
+            card = ctk.CTkFrame(disc_row, fg_color=C_BG_CARD, corner_radius=8, border_width=2,
+                                border_color=C_GOLD if did == 1 else C_BORDER, height=68)
+            card.grid(row=0, column=idx, sticky="nsew", padx=(0 if idx == 0 else 6, 0 if idx == 2 else 6))
+            card.grid_propagate(False)
 
-        for idx, (p_title, p_desc, p_cmd) in enumerate(presets):
-            ctk.CTkButton(presets_box, text=f"{p_title}\n\n{p_desc}", font=ctk.CTkFont(size=11, weight="bold"),
-                          fg_color=C_BG_DEEP, hover_color=C_CARD_HOVER, border_width=1, border_color=C_BORDER,
-                          text_color=C_TEXT_WHITE, command=p_cmd, height=100).grid(row=0, column=idx, sticky="nsew", padx=3, pady=4)
+            top_r = ctk.CTkFrame(card, fg_color="transparent")
+            top_r.pack(fill="x", padx=12, pady=(10, 0))
+            tlbl = ctk.CTkLabel(top_r, text=title, font=ctk.CTkFont(family="Segoe UI", size=14, weight="bold"),
+                                text_color=C_GOLD if did == 1 else C_TEXT_WHITE)
+            tlbl.pack(side="left")
+            dot = ctk.CTkLabel(top_r, text="●", font=ctk.CTkFont(size=12), text_color=C_GOLD)
+            dot.pack(side="right")
+            slbl = ctk.CTkLabel(card, text=sub, font=ctk.CTkFont(family="Segoe UI", size=11),
+                                text_color=C_TEXT_MUTED, anchor="w")
+            slbl.pack(fill="x", padx=12, pady=(2, 8))
 
-        self.preset_status_lbl = ctk.CTkLabel(tab, text=f"✔ Preset Activo: {self.active_preset_name.get()}",
-                                              font=ctk.CTkFont(size=12, weight="bold"), text_color=C_GREEN)
-        self.preset_status_lbl.pack(anchor="w", padx=20, pady=(6, 2))
+            for w in (card, top_r, tlbl, dot, slbl):
+                w.bind("<Button-1>", lambda e, d=did: self.select_disc(d))
+            self.disc_cards[did] = (card, tlbl, dot)
 
-    def apply_preset(self, aspect, res, ss, pgxp, depth, persp, shader, vsync, fs, name, tex_filt="xbr", smoothing="smooth"):
+        # 2. Carpeta de Discos + Parcheador Automático
+        ctk.CTkLabel(page, text="Carpeta de discos y parcheo al castellano",
+                     font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                     text_color=C_TEXT_MUTED).pack(anchor="w", pady=(14, 6))
+
+        disc_path_row = ctk.CTkFrame(page, fg_color="transparent")
+        disc_path_row.pack(fill="x")
+        disc_path_row.grid_columnconfigure(0, weight=1)
+
+        path_box = ctk.CTkFrame(disc_path_row, fg_color=C_BG_INPUT, corner_radius=6, border_width=1, border_color=C_BORDER, height=36)
+        path_box.grid(row=0, column=0, sticky="ew", padx=(0, 8))
+        path_box.grid_propagate(False)
+        ctk.CTkLabel(path_box, text=str(DISC_DIR), font=ctk.CTkFont(family="Consolas", size=11),
+                     text_color=C_TEXT_WHITE, anchor="w").pack(fill="both", expand=True, padx=12)
+
+        ctk.CTkButton(disc_path_row, text="Parchear...", width=110, height=36,
+                      fg_color=C_BG_CARD, hover_color=C_CARD_HOVER, border_width=1, border_color=C_GOLD,
+                      text_color=C_TEXT_WHITE, font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                      command=self.run_auto_patcher).grid(row=0, column=1)
+
+        self.disc_status_lbl = ctk.CTkLabel(page, text="", font=ctk.CTkFont(family="Segoe UI", size=11),
+                                            text_color=C_GOLD, anchor="w")
+        self.disc_status_lbl.pack(fill="x", pady=(4, 0))
+
+        # 3. Aspecto Visual (Look Presets con badge Recommended)
+        ctk.CTkLabel(page, text="Aspecto visual", font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                     text_color=C_TEXT_MUTED).pack(anchor="w", pady=(14, 6))
+
+        look_row = ctk.CTkFrame(page, fg_color="transparent")
+        look_row.pack(fill="x")
+        look_row.grid_columnconfigure((0, 1, 2, 3), weight=1)
+
+        looks = [
+            ("original", "Original 1996", "4:3 clásico, shader CRT\nscanlines Trinitron.", False,
+             lambda: self.apply_look("original", "4:3", "1080p", "1.0", "shaders/crt_scanlines.pfx", 1, "bilinear", "smooth")),
+            ("enhanced", "HD Suave + Nítido", "4:3 sin estirar, shader\nde-blur + AMD CAS.", True,
+             lambda: self.apply_look("enhanced", "4:3", "native", "1.0", "shaders/hd_smooth_sharp.pfx", 1, "nearest", "smooth")),
+            ("xbrz", "xBRZ HD 16:9", "16:9 pantalla llena,\nfiltro xBRZ-lv2 HD.", False,
+             lambda: self.apply_look("xbrz", "16:9", "native", "1.0", "shaders/xbrz_hd.pfx", 1, "nearest", "sharp")),
+            ("custom", "Personalizado", "Ajusta cada opción en\nla pestaña Imagen.", False,
+             lambda: self.switch_tab("picture")),
+        ]
+        self.look_cards = {}
+        for idx, (lid, ltitle, ldesc, is_rec, lcmd) in enumerate(looks):
+            wrap = ctk.CTkFrame(look_row, fg_color="transparent")
+            wrap.grid(row=0, column=idx, sticky="nsew", padx=(0 if idx == 0 else 5, 0 if idx == 3 else 5))
+
+            card = ctk.CTkFrame(wrap, fg_color=C_BG_CARD, corner_radius=8, border_width=2,
+                                border_color=C_GOLD if lid == "enhanced" else C_BORDER, height=96)
+            card.pack(fill="both", expand=True, pady=(8, 0))
+            card.pack_propagate(False)
+
+            tlbl = ctk.CTkLabel(card, text=ltitle, font=ctk.CTkFont(family="Segoe UI", size=13, weight="bold"),
+                                text_color=C_TEXT_WHITE, anchor="w")
+            tlbl.pack(fill="x", padx=12, pady=(12, 2))
+            dlbl = ctk.CTkLabel(card, text=ldesc, font=ctk.CTkFont(family="Segoe UI", size=11),
+                                text_color=C_TEXT_MUTED, justify="left", anchor="nw")
+            dlbl.pack(fill="both", expand=True, padx=12, pady=(0, 8))
+
+            if is_rec:
+                badge = ctk.CTkLabel(wrap, text="Recomendado", fg_color=C_GOLD, text_color="#0C1424",
+                                     font=ctk.CTkFont(family="Segoe UI", size=10, weight="bold"),
+                                     corner_radius=4, height=18, padx=8)
+                badge.place(relx=0.5, y=0, anchor="n")
+
+            for w in (card, tlbl, dlbl):
+                w.bind("<Button-1>", lambda e, fn=lcmd: fn())
+            self.look_cards[lid] = card
+
+        # 4. Guardados (Saves)
+        ctk.CTkLabel(page, text="Partidas guardadas (Memory Card)",
+                     font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                     text_color=C_TEXT_MUTED).pack(anchor="w", pady=(14, 6))
+
+        save_row = ctk.CTkFrame(page, fg_color="transparent")
+        save_row.pack(fill="x")
+        save_row.grid_columnconfigure(0, weight=1)
+
+        sbox = ctk.CTkFrame(save_row, fg_color=C_BG_INPUT, corner_radius=6, border_width=1, border_color=C_BORDER, height=36)
+        sbox.grid(row=0, column=0, sticky="ew", padx=(0, 8))
+        sbox.grid_propagate(False)
+        ctk.CTkLabel(sbox, text=str(SAVES_DIR), font=ctk.CTkFont(family="Consolas", size=11),
+                     text_color=C_TEXT_WHITE, anchor="w").pack(fill="both", expand=True, padx=12)
+
+        ctk.CTkButton(save_row, text="Abrir...", width=110, height=36,
+                      fg_color=C_BG_CARD, hover_color=C_CARD_HOVER, border_width=1, border_color=C_GOLD,
+                      text_color=C_TEXT_WHITE, font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                      command=self.open_saves_dir).grid(row=0, column=1)
+
+    def select_disc(self, did):
+        self.selected_disc.set(did)
+        for k, (card, tlbl, dot) in self.disc_cards.items():
+            if k == did:
+                card.configure(border_color=C_GOLD)
+                tlbl.configure(text_color=C_GOLD)
+                dot.configure(text_color=C_GOLD)
+            else:
+                card.configure(border_color=C_BORDER)
+                tlbl.configure(text_color=C_TEXT_WHITE)
+                dot.configure(text_color=C_BORDER)
+        names = {1: "Disco 1 (SLPS-00215)", 2: "Disco 2 (SLPS-00216)", 3: "Private Collection (SLPS-00228)"}
+        self.subtitle_lbl.configure(text=f"Listo · {names.get(did, '')} · Pulsa Jugar o Enter")
+        self.footer_lbl.configure(text=f"La configuración se guarda al pulsar Jugar ({names.get(did, '')}).")
+
+    def apply_look(self, lid, aspect, res, ss, shader, fs, tex_filt, smoothing):
+        self.active_look.set(lid)
         self.aspect_ratio.set(aspect)
         self.resolution.set(res)
         self.supersample.set(ss)
-        self.pgxp_enabled.set(pgxp)
-        self.pgxp_depth.set(depth)
-        self.perspective_enabled.set(persp)
         self.post_shader.set(shader)
-        self.vsync_enabled.set(vsync)
         self.game_fullscreen.set(fs)
         self.text_upscale.set(tex_filt)
         self.window_smoothing.set(smoothing)
-        self.active_preset_name.set(name)
-        self.preset_status_lbl.configure(text=f"✔ Preset Activo: {name} (Aplicado)")
+        for k, card in self.look_cards.items():
+            card.configure(border_color=C_GOLD if k == lid else C_BORDER)
 
-    def build_video_tab(self, tab):
-        frame = ctk.CTkFrame(tab, fg_color="transparent")
-        frame.pack(fill="both", expand=True, padx=16, pady=10)
+    def build_picture_page(self, page):
+        def add_opt(lbl, var, vals):
+            r = ctk.CTkFrame(page, fg_color=C_BG_CARD, corner_radius=8, border_width=1, border_color=C_BORDER)
+            r.pack(fill="x", pady=5)
+            ctk.CTkLabel(r, text=lbl, font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                         text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=10)
+            ctk.CTkOptionMenu(r, values=vals, variable=var, fg_color=C_BG_INPUT, button_color=C_GOLD,
+                              button_hover_color=C_GOLD_HOVER, text_color=C_TEXT_WHITE,
+                              dropdown_fg_color=C_BG_CARD, width=190,
+                              command=lambda *_: self._mark_custom()).pack(side="right", padx=14)
+
+        def add_sw(lbl, var):
+            r = ctk.CTkFrame(page, fg_color=C_BG_CARD, corner_radius=8, border_width=1, border_color=C_BORDER)
+            r.pack(fill="x", pady=5)
+            ctk.CTkLabel(r, text=lbl, font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                         text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=10)
+            ctk.CTkSwitch(r, text="", variable=var, progress_color=C_GOLD).pack(side="right", padx=14)
 
         fs_labels = {1: "Pantalla Completa Sin Bordes", 2: "Pantalla Completa Exclusiva", 0: "Modo Ventana"}
         fs_values = {v: k for k, v in fs_labels.items()}
         self.fs_menu_var = tk.StringVar(value=fs_labels.get(self.game_fullscreen.get(), "Pantalla Completa Sin Bordes"))
         self.game_fullscreen.trace_add("write", lambda *_: self.fs_menu_var.set(fs_labels.get(self.game_fullscreen.get(), "Pantalla Completa Sin Bordes")))
 
-        fs_row = ctk.CTkFrame(frame, fg_color=C_BG_DEEP, corner_radius=6, border_width=1, border_color=C_BORDER)
-        fs_row.pack(fill="x", pady=4)
-        ctk.CTkLabel(fs_row, text="Modo de Pantalla (Ventana / Pantalla Completa):", font=ctk.CTkFont(size=12, weight="bold"),
-                     text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=9)
+        fs_row = ctk.CTkFrame(page, fg_color=C_BG_CARD, corner_radius=8, border_width=1, border_color=C_BORDER)
+        fs_row.pack(fill="x", pady=5)
+        ctk.CTkLabel(fs_row, text="Modo de Pantalla:", font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                     text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=10)
         ctk.CTkOptionMenu(fs_row, values=list(fs_labels.values()), variable=self.fs_menu_var,
-                          command=lambda c: self.game_fullscreen.set(fs_values.get(c, 1)),
-                          fg_color=C_CARD_BG, button_color=C_ORANGE, button_hover_color=C_ORANGE_HOVER, width=220).pack(side="right", padx=14)
-
-        def add_opt(lbl, var, vals):
-            r = ctk.CTkFrame(frame, fg_color=C_BG_DEEP, corner_radius=6, border_width=1, border_color=C_BORDER)
-            r.pack(fill="x", pady=4)
-            ctk.CTkLabel(r, text=lbl, font=ctk.CTkFont(size=12, weight="bold"), text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=9)
-            ctk.CTkOptionMenu(r, values=vals, variable=var, fg_color=C_CARD_BG, button_color=C_ORANGE,
-                              button_hover_color=C_ORANGE_HOVER, width=180).pack(side="right", padx=14)
-
-        def add_sw(lbl, var):
-            r = ctk.CTkFrame(frame, fg_color=C_BG_DEEP, corner_radius=6, border_width=1, border_color=C_BORDER)
-            r.pack(fill="x", pady=4)
-            ctk.CTkLabel(r, text=lbl, font=ctk.CTkFont(size=12, weight="bold"), text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=9)
-            ctk.CTkSwitch(r, text="", variable=var, progress_color=C_ORANGE).pack(side="right", padx=14)
+                          command=lambda c: (self.game_fullscreen.set(fs_values.get(c, 1)), self._mark_custom()),
+                          fg_color=C_BG_INPUT, button_color=C_GOLD, button_hover_color=C_GOLD_HOVER, width=230).pack(side="right", padx=14)
 
         add_opt("Relación de Aspecto (4:3 Sin Estirar / 16:9 Lleno):", self.aspect_ratio, ["4:3", "16:9", "21:9"])
         add_opt("Resolución Interna de Renderizado:", self.resolution, ["native", "4k", "1440p", "1080p", "720p"])
-        add_opt("Escalado de Textos y Arte 2D (xBR Recomendado):", self.text_upscale, ["xbr", "nearest", "bilinear"])
-        add_opt("Escalado Final de Ventana (Smooth / Sharp):", self.window_smoothing, ["smooth", "sharp"])
-        add_opt("Supersampling (SSAA Antialiasing):", self.supersample, ["2.0", "1.5", "1.0"])
+        add_opt("Escalado de Textos / Arte 2D:", self.text_upscale, ["nearest", "xbr", "bilinear"])
+        add_opt("Escalado Final de Ventana:", self.window_smoothing, ["smooth", "sharp"])
+        add_opt("Supersampling (SSAA):", self.supersample, ["1.0", "1.5", "2.0"])
         add_opt("Sincronización Vertical (V-Sync):", self.vsync_enabled, ["on", "off"])
         add_sw("PGXP Subpixel Geometry Correction:", self.pgxp_enabled)
         add_sw("PGXP Depth Buffer 32-bit:", self.pgxp_depth)
-        add_sw("Corrección de Perspectiva en Texturas:", self.perspective_enabled)
 
-    def build_textures_tab(self, tab):
-        frame = ctk.CTkFrame(tab, fg_color="transparent")
-        frame.pack(fill="both", expand=True, padx=16, pady=12)
+    def _mark_custom(self):
+        self.active_look.set("custom")
+        for k, card in self.look_cards.items():
+            card.configure(border_color=C_GOLD if k == "custom" else C_BORDER)
 
-        s_row = ctk.CTkFrame(frame, fg_color=C_BG_DEEP, corner_radius=6, border_width=1, border_color=C_BORDER)
-        s_row.pack(fill="x", pady=4)
-        ctk.CTkLabel(s_row, text="Shader de Post-Procesado:", font=ctk.CTkFont(size=12, weight="bold"),
-                     text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=10)
+    def build_shaders_page(self, page):
+        s_row = ctk.CTkFrame(page, fg_color=C_BG_CARD, corner_radius=8, border_width=1, border_color=C_BORDER)
+        s_row.pack(fill="x", pady=6)
+        ctk.CTkLabel(s_row, text="Shader de Post-Procesado (xBRZ / CAS / CRT):",
+                     font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                     text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=12)
         ctk.CTkOptionMenu(s_row, values=["shaders/hd_smooth_sharp.pfx", "shaders/xbrz_hd.pfx", "shaders/remaster_cinematic.pfx", "shaders/crt_scanlines.pfx", "none"],
-                          variable=self.post_shader, fg_color=C_CARD_BG, button_color=C_ORANGE,
-                          button_hover_color=C_ORANGE_HOVER, width=240).pack(side="right", padx=14)
+                          variable=self.post_shader, fg_color=C_BG_INPUT, button_color=C_GOLD,
+                          button_hover_color=C_GOLD_HOVER, width=240,
+                          command=lambda *_: self._mark_custom()).pack(side="right", padx=14)
 
-        r1 = ctk.CTkFrame(frame, fg_color=C_BG_DEEP, corner_radius=6, border_width=1, border_color=C_BORDER)
-        r1.pack(fill="x", pady=4)
-        ctk.CTkLabel(r1, text="Inyección de Texturas HD (Formato DuckStation):", font=ctk.CTkFont(size=12, weight="bold"),
-                     text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=10)
-        ctk.CTkSwitch(r1, text="", variable=self.hd_textures_enabled, progress_color=C_ORANGE).pack(side="right", padx=14)
-
-        r2 = ctk.CTkFrame(frame, fg_color=C_BG_DEEP, corner_radius=6, border_width=1, border_color=C_BORDER)
-        r2.pack(fill="x", pady=4)
-        ctk.CTkLabel(r2, text="Texture Dumper (Volcar texturas VRAM a disco):", font=ctk.CTkFont(size=12, weight="bold"),
-                     text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=10)
-        ctk.CTkSwitch(r2, text="", variable=self.texture_dump_enabled, progress_color=C_ORANGE).pack(side="right", padx=14)
-
-        btn_box = ctk.CTkFrame(frame, fg_color="transparent")
-        btn_box.pack(fill="x", pady=14)
-        ctk.CTkButton(btn_box, text="🇪🇸 Aplicar Parches Castellano (xdelta)", font=ctk.CTkFont(size=12, weight="bold"),
-                      fg_color=C_GREEN, hover_color="#16a34a", text_color="#000000",
-                      command=self.run_patcher).pack(side="left", padx=(0, 8))
-        ctk.CTkButton(btn_box, text="📁 Carpeta Texturas HD", font=ctk.CTkFont(size=12, weight="bold"),
-                      fg_color=C_BG_DEEP, hover_color=C_CARD_HOVER, border_width=1, border_color=C_BORDER,
-                      command=self.open_replacements_dir).pack(side="left", padx=(0, 8))
-        ctk.CTkButton(btn_box, text="⚡ Instalar Pack HD (.zip/.rar/.7z)", font=ctk.CTkFont(size=12, weight="bold"),
-                      fg_color=C_ORANGE, hover_color=C_ORANGE_HOVER, text_color="#000000",
-                      command=self.run_texture_installer).pack(side="left")
-
-    def build_controls_tab(self, tab):
-        frame = ctk.CTkFrame(tab, fg_color="transparent")
-        frame.pack(fill="both", expand=True, padx=16, pady=12)
-
-        row_a = ctk.CTkFrame(frame, fg_color=C_BG_DEEP, corner_radius=6, border_width=1, border_color=C_BORDER)
-        row_a.pack(fill="x", pady=4)
-        ctk.CTkLabel(row_a, text="Audio SPU HQ 48 kHz (Interpolación Gaussiana):", font=ctk.CTkFont(size=12, weight="bold"),
-                     text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=10)
-        ctk.CTkSwitch(row_a, text="", variable=self.spu_hq_enabled, progress_color=C_ORANGE).pack(side="right", padx=14)
-
-        row_c = ctk.CTkFrame(frame, fg_color=C_BG_DEEP, corner_radius=6, border_width=1, border_color=C_BORDER)
-        row_c.pack(fill="x", pady=4)
-        ctk.CTkLabel(row_c, text="Modo de Mando:", font=ctk.CTkFont(size=12, weight="bold"),
-                     text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=10)
-        ctk.CTkOptionMenu(row_c, values=["digital", "analog"], variable=self.analog_mode,
-                          fg_color=C_CARD_BG, button_color=C_ORANGE, button_hover_color=C_ORANGE_HOVER, width=160).pack(side="right", padx=14)
-
-        map_box = ctk.CTkFrame(frame, fg_color=C_BG_DEEP, corner_radius=8, border_width=1, border_color=C_BORDER)
-        map_box.pack(fill="x", pady=10)
-        ctk.CTkLabel(map_box, text="MAPA DE CONTROLES (POLICENAUTS):", font=ctk.CTkFont(size=12, weight="bold"),
-                     text_color=C_CYAN).pack(anchor="w", padx=14, pady=(8, 4))
-        for line in [
-            "• Mover cursor / Selección: Flechas / W A S D  |  Cruceta / Stick Izquierdo",
-            "• Confirmar / Examinar / Disparar: Z / Espacio  |  A (Xbox) / Cruz (PS)",
-            "• Cancelar / Menú rápido: X / C  |  B (Xbox) / Círculo (PS)",
-            "• Pausa / Opciones del juego: Enter  |  Start",
-            "• Cambio de Disco / Ajustes del Emulador: F1  |  Pantalla Completa: F11 / Alt+Enter",
+        for lbl, var in [
+            ("Inyección de Texturas HD (Formato DuckStation):", self.hd_textures_enabled),
+            ("Texture Dumper (Volcar texturas VRAM a disco):", self.texture_dump_enabled),
         ]:
-            ctk.CTkLabel(map_box, text=line, font=ctk.CTkFont(size=11), text_color=C_TEXT_MUTED, anchor="w").pack(fill="x", padx=14, pady=2)
+            r = ctk.CTkFrame(page, fg_color=C_BG_CARD, corner_radius=8, border_width=1, border_color=C_BORDER)
+            r.pack(fill="x", pady=6)
+            ctk.CTkLabel(r, text=lbl, font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                         text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=12)
+            ctk.CTkSwitch(r, text="", variable=var, progress_color=C_GOLD).pack(side="right", padx=14)
 
-    def run_patcher(self):
-        bat = GAME_WORK_DIR / "APLICAR_PARCHES_CASTELLANO.bat"
-        if not bat.exists():
-            bat = BASE_DIR / "APLICAR_PARCHES_CASTELLANO.bat"
-        if bat.exists() and os.name == "nt":
-            subprocess.Popen(["cmd.exe", "/c", str(bat)], cwd=str(bat.parent))
+        btn_row = ctk.CTkFrame(page, fg_color="transparent")
+        btn_row.pack(fill="x", pady=14)
+        ctk.CTkButton(btn_row, text="📥 Instalar Pack de Texturas HD (.zip / carpeta)", height=40,
+                      fg_color=C_BG_CARD, hover_color=C_CARD_HOVER, border_width=1, border_color=C_GOLD,
+                      font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                      command=self.install_texture_pack).pack(side="left", padx=(0, 10))
+        ctk.CTkButton(btn_row, text="📂 Abrir Carpeta texture-packs", height=40,
+                      fg_color=C_BG_CARD, hover_color=C_CARD_HOVER, border_width=1, border_color=C_BORDER,
+                      font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                      command=self.open_texpack_dir).pack(side="left")
 
-    def open_replacements_dir(self):
-        target = GAME_WORK_DIR / "mods" / "texture-packs" / "SLPS-00215" / "replacements"
-        target.mkdir(parents=True, exist_ok=True)
-        if os.name == "nt":
-            os.startfile(str(target))
+    def build_controls_page(self, page):
+        r1 = ctk.CTkFrame(page, fg_color=C_BG_CARD, corner_radius=8, border_width=1, border_color=C_BORDER)
+        r1.pack(fill="x", pady=6)
+        ctk.CTkLabel(r1, text="Modo de Mando PS1:", font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                     text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=12)
+        ctk.CTkOptionMenu(r1, values=["digital", "analog"], variable=self.analog_mode,
+                          fg_color=C_BG_INPUT, button_color=C_GOLD, button_hover_color=C_GOLD_HOVER, width=180).pack(side="right", padx=14)
 
-    def run_texture_installer(self):
-        bat = GAME_WORK_DIR / "INSTALAR_PACK_TEXTURAS_HD.bat"
-        if not bat.exists():
-            bat = BASE_DIR / "INSTALAR_PACK_TEXTURAS_HD.bat"
-        if bat.exists() and os.name == "nt":
-            subprocess.Popen(["cmd.exe", "/c", str(bat)], cwd=str(bat.parent))
+        r2 = ctk.CTkFrame(page, fg_color=C_BG_CARD, corner_radius=8, border_width=1, border_color=C_BORDER)
+        r2.pack(fill="x", pady=6)
+        ctk.CTkLabel(r2, text="Audio SPU HQ (48 kHz + Float-Shadow):", font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                     text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=12)
+        ctk.CTkSwitch(r2, text="", variable=self.spu_hq_enabled, progress_color=C_GOLD).pack(side="right", padx=14)
+
+        info = ctk.CTkFrame(page, fg_color=C_BG_CARD, corner_radius=8, border_width=1, border_color=C_BORDER)
+        info.pack(fill="x", pady=10)
+        ctk.CTkLabel(info, text="Controles y Atajos Rápidos (Teclado / Mando PS1 NTSC-J)",
+                     font=ctk.CTkFont(family="Segoe UI", size=13, weight="bold"), text_color=C_GOLD).pack(anchor="w", padx=14, pady=(12, 6))
+        txt = (
+            "• D-Pad / Flechas: Mover cursor   • Círculo (C / X): Confirmar (NTSC-J)\n"
+            "• Equis (Z): Cancelar             • Start (Enter): Pausa / Menú\n"
+            "• F1 / Esc (en juego): Menú rápido · F11 / Alt+Enter: Pantalla completa"
+        )
+        ctk.CTkLabel(info, text=txt, font=ctk.CTkFont(family="Consolas", size=11),
+                     text_color=C_TEXT_WHITE, justify="left").pack(anchor="w", padx=14, pady=(0, 14))
+
+    def resolve_disc_cue(self, disc_id: int) -> str:
+        if disc_id == 1: return "disc/Policenauts (Spain) (Disc 1) [SLPS-00215].cue"
+        if disc_id == 2: return "disc/Policenauts (Spain) (Disc 2) [SLPS-00216].cue"
+        return "disc/Policenauts - Private Collection (Spain) [SLPS-00228].cue"
+
+    def update_disc_status(self):
+        d1 = (DISC_DIR / "Policenauts (Spain) (Disc 1) [SLPS-00215].bin").exists()
+        d2 = (DISC_DIR / "Policenauts (Spain) (Disc 2) [SLPS-00216].bin").exists()
+        pc = (DISC_DIR / "Policenauts - Private Collection (Spain) [SLPS-00228].bin").exists()
+        found = []
+        if d1: found.append("Disco 1")
+        if d2: found.append("Disco 2")
+        if pc: found.append("Private Collection")
+        if found:
+            self.disc_status_lbl.configure(text=f"Detectados en castellano: {' · '.join(found)}", text_color=C_GOLD)
+        else:
+            self.disc_status_lbl.configure(text="Faltan ISOs en castellano: mete tus ISOs japonesas en disc/ y pulsa Parchear...", text_color=C_RED)
+
+    def run_auto_patcher(self):
+        if PATCH_BAT.exists():
+            subprocess.Popen(["cmd.exe", "/c", "start", "", str(PATCH_BAT)], cwd=str(BASE_DIR))
+        elif PATCH_SCRIPT.exists():
+            subprocess.Popen([sys.executable, str(PATCH_SCRIPT)], cwd=str(BASE_DIR))
+        else:
+            messagebox.showerror("Error", "No se encontró el parcheador automático.")
+        self.after(3000, self.update_disc_status)
+
+    def install_texture_pack(self):
+        if TEX_INSTALL_SCRIPT.exists():
+            subprocess.Popen([sys.executable, str(TEX_INSTALL_SCRIPT)], cwd=str(BASE_DIR))
+        else:
+            p = filedialog.askdirectory(title="Selecciona la carpeta de texturas HD")
+            if p:
+                messagebox.showinfo("Texturas HD", f"Copia los PNG en:\n{GAME_WORK_DIR / 'mods' / 'texture-packs' / 'SLPS-00215' / 'replacements'}")
+
+    def open_texpack_dir(self):
+        tp = GAME_WORK_DIR / "mods" / "texture-packs" / "SLPS-00215" / "replacements"
+        tp.mkdir(parents=True, exist_ok=True)
+        os.startfile(str(tp))
+
+    def open_saves_dir(self):
+        SAVES_DIR.mkdir(parents=True, exist_ok=True)
+        os.startfile(str(SAVES_DIR))
 
     def save_settings(self):
         disc_id = self.selected_disc.get()
@@ -653,13 +774,13 @@ default_mode = "{self.analog_mode.get()}"
 
     def launch_game(self):
         disc_id = self.selected_disc.get()
-        disc_cue = self.resolve_disc_cue(disc_id)
-        if not (GAME_WORK_DIR / disc_cue).exists():
-            messagebox.showerror(
-                "Falta la imagen del disco",
-                f"No se encontró el disco traducido en:\n{GAME_WORK_DIR / 'disc'}\n\n"
-                "Copia tus ISOs japonesas (.bin, .bin.ecm o .chd) en disc\\ y pulsa 'Aplicar Parches Castellano' "
-                "(o ejecuta APLICAR_PARCHES_CASTELLANO.bat)."
+        cue_rel = self.resolve_disc_cue(disc_id)
+        cue_abs = GAME_WORK_DIR / cue_rel
+        if not cue_abs.exists():
+            messagebox.showwarning(
+                "Disco en castellano no encontrado",
+                f"No se encontró:\n{cue_abs}\n\n"
+                "Coloca tu ISO japonesa en la carpeta 'disc/' y pulsa 'Parchear...'."
             )
             return
 
