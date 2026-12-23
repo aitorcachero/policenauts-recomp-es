@@ -254,29 +254,29 @@ class PolicenautsModernLauncher(ctk.CTk):
         right.grid_columnconfigure(0, weight=1)
 
         # Cabecera con título + rayas diagonales doradas estilo Screamer
-        header = ctk.CTkFrame(right, fg_color="transparent", height=96)
-        header.grid(row=0, column=0, sticky="ew", padx=28, pady=(18, 0))
+        header = ctk.CTkFrame(right, fg_color="transparent", height=80)
+        header.grid(row=0, column=0, sticky="ew", padx=28, pady=(12, 0))
         header.grid_columnconfigure(0, weight=1)
 
         title_col = ctk.CTkFrame(header, fg_color="transparent")
         title_col.grid(row=0, column=0, sticky="w")
         ctk.CTkLabel(title_col, text="Policenauts",
-                     font=ctk.CTkFont(family="Segoe UI", size=34, weight="bold", slant="italic"),
+                     font=ctk.CTkFont(family="Segoe UI", size=30, weight="bold", slant="italic"),
                      text_color=C_TEXT_WHITE).pack(anchor="w")
         self.subtitle_lbl = ctk.CTkLabel(title_col,
                                          text="Listo · SLPS-00215 (Castellano) · Pulsa Jugar o Enter",
                                          font=ctk.CTkFont(family="Segoe UI", size=12), text_color=C_TEXT_MUTED)
-        self.subtitle_lbl.pack(anchor="w", pady=(2, 0))
+        self.subtitle_lbl.pack(anchor="w", pady=(1, 0))
 
         # Rayas diagonales doradas esquina superior derecha
-        stripes = tk.Canvas(header, width=150, height=85, bg=C_BG_NAVY, highlightthickness=0, bd=0)
+        stripes = tk.Canvas(header, width=140, height=72, bg=C_BG_NAVY, highlightthickness=0, bd=0)
         stripes.grid(row=0, column=1, sticky="ne")
-        stripes.create_polygon(42, 85, 86, 0, 114, 0, 70, 85, fill=C_GOLD, outline="")
-        stripes.create_polygon(80, 85, 124, 0, 138, 0, 94, 85, fill=C_GOLD_DIM, outline="")
+        stripes.create_polygon(42, 72, 82, 0, 108, 0, 68, 72, fill=C_GOLD, outline="")
+        stripes.create_polygon(78, 72, 118, 0, 132, 0, 92, 72, fill=C_GOLD_DIM, outline="")
 
         # Barra de pestañas minimalista con subrayado dorado
         tab_bar = ctk.CTkFrame(right, fg_color="transparent")
-        tab_bar.grid(row=1, column=0, sticky="ew", padx=28, pady=(12, 6))
+        tab_bar.grid(row=1, column=0, sticky="ew", padx=28, pady=(8, 4))
         self.tab_buttons = {}
         self.tab_lines = {}
         tabs_def = [
@@ -404,7 +404,7 @@ class PolicenautsModernLauncher(ctk.CTk):
         ]
         for idx, (did, title, sub) in enumerate(discs_info):
             card = ctk.CTkFrame(disc_row, fg_color=C_BG_CARD, corner_radius=8, border_width=2,
-                                border_color=C_GOLD if did == 1 else C_BORDER, height=68)
+                                border_color=C_GOLD if did == 1 else C_BORDER, height=60)
             card.grid(row=0, column=idx, sticky="nsew", padx=(0 if idx == 0 else 6, 0 if idx == 2 else 6))
             card.grid_propagate(False)
 
@@ -426,7 +426,7 @@ class PolicenautsModernLauncher(ctk.CTk):
         # 2. Carpeta de Discos + Parcheador Automático
         ctk.CTkLabel(page, text="Carpeta de discos y parcheo al castellano",
                      font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
-                     text_color=C_TEXT_MUTED).pack(anchor="w", pady=(14, 6))
+                     text_color=C_TEXT_MUTED).pack(anchor="w", pady=(8, 4))
 
         disc_path_row = ctk.CTkFrame(page, fg_color="transparent")
         disc_path_row.pack(fill="x")
@@ -449,7 +449,7 @@ class PolicenautsModernLauncher(ctk.CTk):
 
         # 3. Aspecto Visual (Look Presets con badge Recommended)
         ctk.CTkLabel(page, text="Aspecto visual", font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
-                     text_color=C_TEXT_MUTED).pack(anchor="w", pady=(14, 6))
+                     text_color=C_TEXT_MUTED).pack(anchor="w", pady=(8, 4))
 
         look_row = ctk.CTkFrame(page, fg_color="transparent")
         look_row.pack(fill="x")
@@ -471,7 +471,7 @@ class PolicenautsModernLauncher(ctk.CTk):
             wrap.grid(row=0, column=idx, sticky="nsew", padx=(0 if idx == 0 else 5, 0 if idx == 3 else 5))
 
             card = ctk.CTkFrame(wrap, fg_color=C_BG_CARD, corner_radius=8, border_width=2,
-                                border_color=C_GOLD if lid == "enhanced" else C_BORDER, height=96)
+                                border_color=C_GOLD if lid == "enhanced" else C_BORDER, height=86)
             card.pack(fill="both", expand=True, pady=(8, 0))
             card.pack_propagate(False)
 
@@ -495,7 +495,7 @@ class PolicenautsModernLauncher(ctk.CTk):
         # 4. Guardados (Saves)
         ctk.CTkLabel(page, text="Partidas guardadas (Memory Card)",
                      font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
-                     text_color=C_TEXT_MUTED).pack(anchor="w", pady=(14, 6))
+                     text_color=C_TEXT_MUTED).pack(anchor="w", pady=(8, 4))
 
         save_row = ctk.CTkFrame(page, fg_color="transparent")
         save_row.pack(fill="x")

@@ -1,4 +1,8 @@
 @echo off
 cd /d "%~dp0"
-python tools\patcher_policenauts.py
+if exist "tools\Policenauts_Patcher.exe" (
+    "tools\Policenauts_Patcher.exe"
+) else (
+    python tools\patcher_policenauts.py
+)
 pause
