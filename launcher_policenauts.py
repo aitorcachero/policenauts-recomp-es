@@ -179,6 +179,7 @@ class PolicenautsModernLauncher(ctk.CTk):
         self.vsync_enabled = tk.StringVar(value="on")
         self.spu_hq_enabled = tk.BooleanVar(value=True)
         self.analog_mode = tk.StringVar(value="digital")
+        self.mouse_enabled = tk.BooleanVar(value=True)
         self.hd_textures_enabled = tk.BooleanVar(value=True)
         self.texture_dump_enabled = tk.BooleanVar(value=False)
         self.active_look = tk.StringVar(value="enhanced")
@@ -222,6 +223,9 @@ class PolicenautsModernLauncher(ctk.CTk):
             if "controller" in data:
                 c = data["controller"]
                 if "default_mode" in c: self.analog_mode.set(c["default_mode"])
+                if "device" in c: self.mouse_enabled.set(c["device"].lower() == "mouse")
+                elif "p1_device" in c and c["p1_device"].lower() in ("mouse", "gamepad"):
+                    self.mouse_enabled.set(c["p1_device"].lower() == "mouse")
 
     def build_ui(self):
         self.grid_rowconfigure(0, weight=1)
@@ -617,6 +621,13 @@ class PolicenautsModernLauncher(ctk.CTk):
                       command=self.open_texpack_dir).pack(side="left")
 
     def build_controls_page(self, page):
+        r0 = ctk.CTkFrame(page, fg_color=C_BG_CARD, corner_radius=8, border_width=1, border_color=C_BORDER)
+        r0.pack(fill="x", pady=6)
+        ctk.CTkLabel(r0, text="Ratón PS1 (SCPH-1090 — Apuntar y hacer clic):",
+                     font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                     text_color=C_TEXT_WHITE).pack(side="left", padx=14, pady=12)
+        ctk.CTkSwitch(r0, text="", variable=self.mouse_enabled, progress_color=C_GOLD).pack(side="right", padx=14)
+
         r1 = ctk.CTkFrame(page, fg_color=C_BG_CARD, corner_radius=8, border_width=1, border_color=C_BORDER)
         r1.pack(fill="x", pady=6)
         ctk.CTkLabel(r1, text="Modo de Mando PS1:", font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
@@ -632,12 +643,13 @@ class PolicenautsModernLauncher(ctk.CTk):
 
         info = ctk.CTkFrame(page, fg_color=C_BG_CARD, corner_radius=8, border_width=1, border_color=C_BORDER)
         info.pack(fill="x", pady=10)
-        ctk.CTkLabel(info, text="Controles y Atajos Rápidos (Teclado / Mando PS1 NTSC-J)",
+        ctk.CTkLabel(info, text="Controles y Atajos Rápidos (Ratón PS1 / Teclado / Mando NTSC-J)",
                      font=ctk.CTkFont(family="Segoe UI", size=13, weight="bold"), text_color=C_GOLD).pack(anchor="w", padx=14, pady=(12, 6))
         txt = (
-            "• D-Pad / Flechas: Mover cursor   • Círculo (C / X): Confirmar (NTSC-J)\n"
-            "• Equis (Z): Cancelar             • Start (Enter): Pausa / Menú\n"
-            "• F1 / Esc (en juego): Menú rápido · F11 / Alt+Enter: Pantalla completa"
+            "• Ratón PS1: Mover cursor · Clic Izquierdo: Confirmar/Disparar · Clic Derecho: Cancelar\n"
+            "• D-Pad / Flechas: Mover cursor · Círculo (C / X): Confirmar · Equis (Z): Cancelar\n"
+            "• Start (Enter): Pausa · ESC (en juego): Menú (Reanudar / Cambiar disco / Salir)\n"
+            "• F11 / Alt+Enter: Pantalla completa"
         )
         ctk.CTkLabel(info, text=txt, font=ctk.CTkFont(family="Consolas", size=11),
                      text_color=C_TEXT_WHITE, justify="left").pack(anchor="w", padx=14, pady=(0, 14))
@@ -733,6 +745,10 @@ class PolicenautsModernLauncher(ctk.CTk):
                             new_lines.append(f'spu_hq = {"true" if self.spu_hq_enabled.get() else "false"}\n')
                         elif cur_section == "controller" and sl.startswith("default_mode ="):
                             new_lines.append(f'default_mode = "{self.analog_mode.get()}"\n')
+                        elif cur_section == "controller" and sl.startswith("device ="):
+                            new_lines.append(f'device = "{"mouse" if self.mouse_enabled.get() else "gamepad"}"\n')
+                        elif cur_section == "controller" and sl.startswith("p1_device ="):
+                            new_lines.append(f'p1_device = "{"mouse" if self.mouse_enabled.get() else "gamepad"}"\n')
                         else:
                             new_lines.append(line)
                     toml_path.write_text("".join(new_lines), encoding="utf-8")
@@ -798,6 +814,7 @@ default_mode = "{self.analog_mode.get()}"
         cmd = [str(target_exe)]
         if self.game_fullscreen.get() != 0:
             cmd.append("--fullscreen")
+        cmd.append("--mouse" if self.mouse_enabled.get() else "--no-mouse")
         cmd.append("--no-launcher")
 
         env = os.environ.copy()

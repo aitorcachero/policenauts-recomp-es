@@ -86,6 +86,6 @@ spu_hq = true
 
 [controller]
 default_mode = "digital"
-device = "gamepad"
-p1_device = "gamepad"
+device = "mouse"
+p1_device = "mouse"
 multitap_analog = false
